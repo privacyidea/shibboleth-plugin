@@ -18,6 +18,18 @@ If you need to enable the privacyIDEA module run: `$idp_install_path/bin/module.
 Note: If the *org.privacyidea.privacyIDEA* is on the list, the plugin was installed successfully!<br>
 Otherwise, re-run the command from step 5 with `--verbose`.
 
+### SBOM:
+The release page has an SBOM (software bill of materials) in CycloneDX JSON format: `idp-plugin-privacyIDEA-X.Y.Z.cdx.json`, with its signature (`.asc`).
+The SBOM lists the jars of the archive.
+It also lists the libraries inside the `privacyidea-java-client` jar, because that jar bundles its libraries and a scanner cannot see them.
+
+To publish the SBOM with a release:
+1. Build the release with `mvn clean install -Prelease`.
+2. Upload `privacyIDEA-dist/target/idp-plugin-privacyIDEA-X.Y.Z.cdx.json` and its `.asc` file next to the archives.
+
+The release build stops if the `privacyidea-java-client` version has no SBOM, or if Maven runs offline.
+java-client 1.7.0 and later versions publish an SBOM.
+
 ### Configuration:
 1. **Update the *privacyidea.properties* file (`$idp_install_path/conf/authn/privacyidea.properties`) by adding your own configuration data.**<br>
 Updating the following parameters is required to ensure at least the very basic functionality:

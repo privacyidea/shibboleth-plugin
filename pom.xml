@@ -48,6 +48,9 @@
         <opensaml.groupId>org.opensaml</opensaml.groupId>
         <opensaml.version>5.0.0</opensaml.version>
         <checkstyle.configLocation>${project.basedir}/checkstyle.xml</checkstyle.configLocation>
+        <!-- If true, the build stops when the SBOM of a shaded jar in the archive is missing (privacyIDEA-dist).
+             The release profile sets it. -->
+        <sbom.requireShadedBoms>false</sbom.requireShadedBoms>
     </properties>
 
     <distributionManagement>
@@ -163,6 +166,10 @@
         <!-- GPG signing only runs in the release profile so dev/CI builds without a key succeed. -->
         <profile>
             <id>release</id>
+            <properties>
+                <!-- The SBOM of a release must list the libraries inside the shaded jars. -->
+                <sbom.requireShadedBoms>true</sbom.requireShadedBoms>
+            </properties>
             <build>
                 <plugins>
                     <plugin>

@@ -17,7 +17,20 @@
     <properties>
         <checkstyle.configLocation>${project.basedir}/../checkstyle.xml</checkstyle.configLocation>
         <dist.plugin.finalName>idp-plugin-privacyIDEA-${project.version}</dist.plugin.finalName>
+        <!-- groupId:artifactId of the jars in the archive that bundle other libraries (shaded jars), comma separated.
+             The SBOM step adds the SBOM of each of these jars to the SBOM of the archive. -->
+        <sbom.shadedArtifacts>org.privacyidea:privacyidea-java-client</sbom.shadedArtifacts>
     </properties>
+
+    <dependencies>
+        <!-- Only for the SBOM: its dependency tree gives the jars of the archive. The assembly copies the jars
+             from the module folders. -->
+        <dependency>
+            <groupId>org.privacyidea</groupId>
+            <artifactId>idp-plugin-privacyIDEA-impl</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
 
     <build>
         <plugins>
@@ -41,6 +54,82 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <!-- SBOM (CycloneDX JSON) of the archive: target/idp-plugin-privacyIDEA-X.Y.Z.cdx.json. The build attaches it
+                 as an artifact, so the release profile signs it too. Publish it next to the tar.gz and the zip. -->
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+                <version>2.9.3</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>makeBom</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <outputFormat>json</outputFormat>
+                    <outputName>${dist.plugin.finalName}.cdx</outputName>
+                    <!-- The IdP provides these libraries. The archive does not contain them. -->
+                    <includeProvidedScope>false</includeProvidedScope>
+                    <includeSystemScope>false</includeSystemScope>
+                    <includeTestScope>false</includeTestScope>
+                </configuration>
+            </plugin>
+            <!-- Adds the SBOMs of the shaded jars to the SBOM, and makes sure that the SBOM lists the jars of the
+                 archive. Must come after the assembly and the CycloneDX plugin: all three run in the package phase. -->
+            <plugin>
+                <groupId>org.codehaus.gmavenplus</groupId>
+                <artifactId>gmavenplus-plugin</artifactId>
+                <version>5.1.0</version>
+                <executions>
+                    <execution>
+                        <id>merge-sbom</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>execute</goal>
+                        </goals>
+                        <configuration>
+                            <scripts>
+                                <script>${project.basedir}/src/build/merge-sbom.groovy</script>
+                            </scripts>
+                            <properties>
+                                <property>
+                                    <name>sbomFile</name>
+                                    <value>${project.build.directory}/${dist.plugin.finalName}.cdx.json</value>
+                                </property>
+                                <property>
+                                    <name>archive</name>
+                                    <value>${project.build.directory}/${dist.plugin.finalName}.zip</value>
+                                </property>
+                                <property>
+                                    <name>shadedArtifacts</name>
+                                    <value>${sbom.shadedArtifacts}</value>
+                                </property>
+                                <property>
+                                    <name>requireShadedBoms</name>
+                                    <value>${sbom.requireShadedBoms}</value>
+                                </property>
+                            </properties>
+                        </configuration>
+                    </execution>
+                </executions>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.groovy</groupId>
+                        <artifactId>groovy</artifactId>
+                        <version>5.0.8</version>
+                        <scope>runtime</scope>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.apache.groovy</groupId>
+                        <artifactId>groovy-json</artifactId>
+                        <version>5.0.8</version>
+                        <scope>runtime</scope>
+                    </dependency>
+                </dependencies>
             </plugin>
         </plugins>
     </build>
