@@ -52,12 +52,14 @@ function piEventListeners()
     }
 
     // tokenSelection: the "Use" buttons carry their token serial/type in data-* attributes. Copy them into
-    // the hidden fields on click (the button is type=submit, so this runs before the form submits). Reading
-    // via getAttribute keeps the values as plain data — they are never parsed as HTML or JS.
+    // the hidden fields on click, then submit the form. Reading via getAttribute keeps the values as plain
+    // data — they are never parsed as HTML or JS. The buttons are type=button, so Enter in the OTP field
+    // submits the code with the Submit button and never selects a token.
     document.querySelectorAll(".pi-token-use[data-serial]").forEach((btn) => {
         btn.addEventListener("click", () => {
             piSetValue("selectedSerial", btn.getAttribute("data-serial"));
             piSetValue("selectedType", btn.getAttribute("data-type"));
+            piSubmit();
         });
     });
 }
