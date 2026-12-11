@@ -99,8 +99,11 @@ public class InitializePIContext extends AbstractAuthenticationAction
     @Override
     protected void doExecute(@NotNull ProfileRequestContext profileRequestContext, @NotNull AuthenticationContext authenticationContext)
     {
+        // The MFA flow can run this plugin more than once in one login, for example before and after the IdP password
+        // (password_by_idp). Every run starts with new contexts.
         authenticationContext.removeSubcontext(PIContext.class);
         authenticationContext.removeSubcontext(PIServerConfigContext.class);
+        authenticationContext.removeSubcontext(PIFormContext.class);
 
         PIServerConfigContext piServerConfigContext = getConfigBaseContext();
         log.info("{} Create PIServerConfigContext", this.getLogPrefix());

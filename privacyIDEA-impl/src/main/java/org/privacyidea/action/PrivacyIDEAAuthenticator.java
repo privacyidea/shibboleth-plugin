@@ -38,6 +38,7 @@ public class PrivacyIDEAAuthenticator extends ChallengeResponseAction
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(PrivacyIDEAAuthenticator.class);
     private static final String AUTHENTICATION_FAILED_MESSAGE = "Authentication failed.";
+    private static final String PASSKEY_REJECTED_MESSAGE = "Passkey authentication rejected!";
 
     public PrivacyIDEAAuthenticator() {}
 
@@ -126,33 +127,35 @@ public class PrivacyIDEAAuthenticator extends ChallengeResponseAction
                         // credential. If this login already established an identity in a prior step (e.g.
                         // username+password, then "Sign in with Passkey" as the second factor), the passkey
                         // MUST resolve to that same user — otherwise the two factors would authenticate
-                        // different people and the MFA binding would be meaningless (or bypassable).
+                        // different people and the MFA binding would be meaningless.
                         String established = piContext.getUsername();
+                        if (StringUtil.isBlank(piResponse.username))
+                        {
+                            // privacyIDEA names the owner in every accepted passkey response. Without the name,
+                            // the plugin cannot tell whose passkey this is, so the login does not finish.
+                            LOGGER.error("{} privacyIDEA accepted the passkey, but the response has no username. Rejecting.",
+                                         this.getLogPrefix());
+                            rejectPasskey(profileRequestContext, piContext, PASSKEY_REJECTED_MESSAGE);
+                            return;
+                        }
                         if (StringUtil.isNotBlank(established))
                         {
                             // privacyIDEA returns a bare username; the established (IdP canonical) principal
                             // may be realm/scope-qualified (e.g. user@realm, or a Windows-style domain
                             // prefix), so compare on the local part, case-insensitively (AD is
                             // case-insensitive).
-                            if (StringUtil.isNotBlank(piResponse.username)
-                                    && !localPart(established).equalsIgnoreCase(piResponse.username))
+                            if (!localPart(established).equalsIgnoreCase(piResponse.username))
                             {
                                 LOGGER.error("{} Passkey resolved to '{}' but the login was started as '{}'. Rejecting.",
                                              this.getLogPrefix(), StringUtil.sanitizeForLog(piResponse.username),
                                              StringUtil.sanitizeForLog(established));
-                                piContext.setFormErrorMessage("Passkey does not match the signed-in user.");
-                                if (returnToUsernameForm(profileRequestContext, piContext))
-                                {
-                                    return;
-                                }
-                                piContext.setMode("otp");
-                                ActionSupport.buildEvent(profileRequestContext, "reload");
+                                rejectPasskey(profileRequestContext, piContext, "Passkey does not match the signed-in user.");
                                 return;
                             }
                             // Match: keep the established canonical principal. Do NOT overwrite it with the
                             // bare passkey username, which could break downstream c14n / attribute resolution.
                         }
-                        else if (StringUtil.isNotBlank(piResponse.username))
+                        else
                         {
                             // No prior identity (true usernameless / standalone passkey): adopt what the
                             // passkey resolved to.
@@ -164,24 +167,13 @@ public class PrivacyIDEAAuthenticator extends ChallengeResponseAction
                     else if (piResponse.authentication == AuthenticationStatus.REJECT)
                     {
                         LOGGER.error("{} Passkey authentication rejected!", this.getLogPrefix());
-                        piContext.setFormErrorMessage("Passkey authentication rejected!");
-                        if (returnToUsernameForm(profileRequestContext, piContext))
-                        {
-                            return;
-                        }
-                        piContext.setMode("otp");
-                        ActionSupport.buildEvent(profileRequestContext, "reload");
+                        rejectPasskey(profileRequestContext, piContext, PASSKEY_REJECTED_MESSAGE);
                         return;
                     }
                     else if (piResponse.error != null)
                     {
                         LOGGER.error("{} Passkey authentication error: {}!", this.getLogPrefix(), piResponse.error.message);
-                        piContext.setFormErrorMessage(piResponse.error.message);
-                        if (returnToUsernameForm(profileRequestContext, piContext))
-                        {
-                            return;
-                        }
-                        ActionSupport.buildEvent(profileRequestContext, "reload");
+                        rejectPasskey(profileRequestContext, piContext, piResponse.error.message);
                         return;
                     }
                 }
@@ -673,6 +665,26 @@ public class PrivacyIDEAAuthenticator extends ChallengeResponseAction
      * @param profileRequestContext The ProfileRequestContext for the current request.
      * @param piContext             The PIContext containing the authentication details.
      */
+    /**
+     * End a passkey attempt that did not log in: show the error and delete the passkey challenge. privacyIDEA does not
+     * accept the challenge again, and without it the page offers "Sign in with Passkey" again. A passkey that the
+     * username form prepared goes back to the username form, every other passkey to the form in otp mode. The
+     * transaction id of the other challenges stays.
+     */
+    private void rejectPasskey(@Nonnull ProfileRequestContext profileRequestContext, @Nonnull PIContext piContext,
+                               @Nullable String errorMessage)
+    {
+        piContext.setFormErrorMessage(errorMessage);
+        // Before clearPasskeyChallenge: it resets the flag of the prepared passkey that this check reads.
+        if (returnToUsernameForm(profileRequestContext, piContext))
+        {
+            return;
+        }
+        piContext.clearPasskeyChallenge();
+        piContext.setMode("otp");
+        ActionSupport.buildEvent(profileRequestContext, "reload");
+    }
+
     private void finalizeAuthentication(@Nonnull ProfileRequestContext profileRequestContext,
                                         @Nonnull PIContext piContext)
     {

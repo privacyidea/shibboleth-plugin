@@ -20,13 +20,17 @@ import net.shibboleth.idp.authn.context.AuthenticationContext;
 import net.shibboleth.idp.authn.context.MultiFactorAuthenticationContext;
 import net.shibboleth.idp.authn.principal.UsernamePrincipal;
 import org.opensaml.profile.context.ProfileRequestContext;
+import org.privacyidea.context.PIContext;
 import org.privacyidea.context.PIFormContext;
+import org.privacyidea.context.PIServerConfigContext;
 import org.testng.annotations.Test;
 
 import javax.security.auth.Subject;
 
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNotSame;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 /**
@@ -84,5 +88,42 @@ public class InitializePIContextPasswordStepTest
     public void settingOffDoesNotOfferPasswordStep() throws Exception
     {
         assertFalse(run(false, true, false).isPasswordStepOffered());
+    }
+
+    /**
+     * The real order: the plugin runs, the password flow adds its result, and the plugin runs again in the same
+     * authentication context. The second run starts with new contexts. The authenticator takes the user of the
+     * password flow, see PrivacyIDEAAuthenticatorIdentityTest.
+     */
+    @Test
+    public void secondRunInTheSameLoginStartsWithNewContexts() throws Exception
+    {
+        ProfileRequestContext prc = new ProfileRequestContext();
+        AuthenticationContext ac = prc.ensureSubcontext(AuthenticationContext.class);
+        MultiFactorAuthenticationContext mfa = ac.ensureSubcontext(MultiFactorAuthenticationContext.class);
+
+        InitializePIContext action = new InitializePIContext();
+        action.setAuthenticationFlow("tokenSelection");
+        action.setPasswordByIdp(true);
+        action.initialize();
+
+        action.execute(prc);
+        PIFormContext firstForm = ac.getSubcontext(PIFormContext.class);
+        PIContext firstContext = ac.getSubcontext(PIContext.class);
+        PIServerConfigContext firstConfig = ac.getSubcontext(PIServerConfigContext.class);
+        assertTrue(firstForm.isPasswordStepOffered());
+        assertNull(firstContext.getUsername());
+
+        Subject subject = new Subject();
+        subject.getPrincipals().add(new UsernamePrincipal("alice"));
+        AuthenticationResult password = new AuthenticationResult("authn/Password", subject);
+        mfa.getActiveResults().put(password.getAuthenticationFlowId(), password);
+
+        action.execute(prc);
+        PIFormContext secondForm = ac.getSubcontext(PIFormContext.class);
+        assertNotSame(secondForm, firstForm);
+        assertNotSame(ac.getSubcontext(PIContext.class), firstContext);
+        assertNotSame(ac.getSubcontext(PIServerConfigContext.class), firstConfig);
+        assertFalse(secondForm.isPasswordStepOffered());
     }
 }

@@ -40,6 +40,12 @@ Example of the configuration: [MFA Config Example](docs/mfaConfigExample).
 
 This is also located in the *privacyidea.properties* file (`$idp_install_path/conf/authn/privacyidea.properties`).
 
+**Passwordless login needs user verification.** A usernameless passkey logs the user in without a password, so the passkey is the only factor. In privacyIDEA, set the authentication policy `webauthn_user_verification_requirement=required`:
+- The browser then asks for the PIN or the biometrics of the device.
+- privacyIDEA rejects a passkey without user verification.
+
+The default value `preferred` accepts a passkey without user verification, for example from a security key without a PIN. The login is then possession of the key only.
+
 
 ### Passkey or IdP password (`password_by_idp`):
 Use this setting if your users choose between a usernameless passkey and the IdP password, with privacyIDEA as the second factor after the password.
@@ -56,6 +62,7 @@ Requirements:
 2. Keep `privacyidea.skip_first_step` at its default value `true`.
 3. The password flow and privacyIDEA must use the same username for a user.
 4. The password page fills in the username only if `idp.authn.usernamePrecedence` starts with `form`. This is the default (`form,session,cookie`). The username field of the first page has the name from `idp.authn.Password.usernameFieldName` (default `j_username`).
+5. The passkey path has no password. Set the privacyIDEA policy `webauthn_user_verification_requirement=required`. See [Passkey](#passkey).
 
 To show the passkeys in the autofill of the username field, set `privacyidea.passkey_ui=conditional`. See [Passkey on the username form](#passkey-on-the-username-form-passkey_ui).
 

@@ -108,6 +108,19 @@ body {
     color: #125ea2;
 }
 
+/* "Sign in with Passkey" is an alternative to the primary button of the page (Continue or Submit), so it is an
+   outline too. The "Retry Passkey Login" button of a started passkey (#passkeyButton) stays filled. */
+#initPasskeyLogin {
+    background: transparent;
+    color: #1976d2;
+    border: 1px solid #1976d2;
+}
+
+#initPasskeyLogin:hover {
+    background: #e3f2fd;
+    color: #125ea2;
+}
+
 #resetButton {
     background-color: transparent;
     border: 1px solid #b45309;
