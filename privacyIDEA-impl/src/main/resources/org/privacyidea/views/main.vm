@@ -185,7 +185,10 @@
                                                 ## Serial/type are carried in data-* attributes (HTML-attribute encoded) and copied into
                                                 ## the hidden fields by a delegated listener (pi-eventListeners.js) on click — never
                                                 ## interpolated into an inline JS string, so a serial containing a quote cannot break out.
-                                                <button type="submit" class="form-element-button pi-token-use" name="_eventId_proceed"
+                                                ## type="button": the rows come before the OTP field, and Enter in a text field clicks the
+                                                ## first submit button of the form. As a submit button, the first row would start its
+                                                ## challenge instead of the check of the typed code. The listener submits the form.
+                                                <button type="button" class="form-element-button pi-token-use"
                                                         data-serial="$encoder.encodeForHTMLAttribute($token.getSerial())"
                                                         data-type="$encoder.encodeForHTMLAttribute($token.getType())">#springMessageText("privacyidea.tokenUse", "Use")</button>
                                             #elseif (!$token.isUsable())

@@ -90,7 +90,7 @@ public class AlternativeAuthenticationFlows extends ChallengeResponseAction
 
             if (piResponse != null)
             {
-                if (isUserError(piResponse))
+                if (piResponse.error != null && isUserError(piResponse))
                 {
                     // Unknown user: continue to the OTP form like a user without challenges, so this step does not
                     // reveal whether the user exists. The OTP check then fails with a generic message.
@@ -193,7 +193,7 @@ public class AlternativeAuthenticationFlows extends ChallengeResponseAction
 
                 if (piResponse != null)
                 {
-                    if (isCheckUserError(piResponse))
+                    if (piResponse.error != null && isCheckUserError(piResponse))
                     {
                         // Unknown user: continue to the OTP form, as in the triggerChallenge flow.
                         LOGGER.warn("{} sendStaticPass: privacyIDEA reported a user error (code {}): {}", this.getLogPrefix(),
@@ -273,7 +273,7 @@ public class AlternativeAuthenticationFlows extends ChallengeResponseAction
                     LOGGER.warn("{} No response from privacyIDEA server for validateCheck.", this.getLogPrefix());
                     return;
                 }
-                if (isCheckUserError(piResponse))
+                if (piResponse.error != null && isCheckUserError(piResponse))
                 {
                     // Unknown user: the same answer as a wrong password, so the form does not reveal whether the
                     // user exists. WARN, because a wrong realm in the plugin configuration also causes this error.
